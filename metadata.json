@@ -1,0 +1,6 @@
+{
+  "name": "Folio — AI Document Assistant",
+  "description": "Upload PDFs and notes to run multi-turn conversational Q&A with prompt chaining, conversation memory, and deployment-ready CI/CD workflows.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
