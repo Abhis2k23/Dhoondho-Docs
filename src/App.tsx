@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Download, Menu } from "lucide-react";
 import { ChatView } from "./components/ChatView";
-import { DeployCicdView } from "./components/DeployCicdView";
 import { DocumentsView } from "./components/DocumentsView";
 import { PasteTextModal } from "./components/PasteTextModal";
 import { Sidebar } from "./components/Sidebar";
@@ -761,7 +760,6 @@ export default function App() {
   const navItems: { id: AppView; label: string }[] = [
     { id: "chat", label: "Chat" },
     { id: "documents", label: "Documents" },
-    { id: "deploy", label: "CI/CD" },
   ];
 
   return (
@@ -906,8 +904,6 @@ export default function App() {
               onAskAboutDoc={() => setActiveView("chat")}
             />
           )}
-
-          {activeView === "deploy" && <DeployCicdView />}
 
           {notice && (
             <div

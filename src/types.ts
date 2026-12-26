@@ -1,6 +1,6 @@
 export type ResponseStyle = "concise" | "detailed" | "bullets" | "citations";
 export type ThinkingLevel = "minimal" | "medium" | "high";
-export type AppView = "chat" | "documents" | "deploy";
+export type AppView = "chat" | "documents";
 
 export interface UploadedDocument {
   id: string;
