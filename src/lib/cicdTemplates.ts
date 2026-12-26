@@ -26,10 +26,14 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: "22"
-          cache: "npm"
 
       - name: Install dependencies
-        run: npm ci
+        run: |
+          if [ -f package-lock.json ]; then
+            npm ci
+          else
+            npm install --no-audit --no-fund
+          fi
 
       - name: Typecheck
         run: npm run lint
@@ -43,19 +47,37 @@ jobs:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     steps:
+      - name: Check Cloud Run deployment secrets
+        id: gcp_check
+        env:
+          WIF_PROVIDER: \${{ secrets.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          SA_EMAIL: \${{ secrets.GCP_SERVICE_ACCOUNT }}
+        run: |
+          if [ -n "$WIF_PROVIDER" ] && [ -n "$SA_EMAIL" ]; then
+            echo "configured=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+            echo "### Cloud Run deploy skipped" >> "$GITHUB_STEP_SUMMARY"
+            echo "Add \\\`GCP_WORKLOAD_IDENTITY_PROVIDER\\\` and \\\`GCP_SERVICE_ACCOUNT\\\` in repository **Settings > Secrets and variables > Actions** to enable automatic Cloud Run deployments." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
       - name: Checkout repository
+        if: steps.gcp_check.outputs.configured == 'true'
         uses: actions/checkout@v4
 
       - name: Authenticate to Google Cloud
+        if: steps.gcp_check.outputs.configured == 'true'
         uses: google-github-actions/auth@v2
         with:
           workload_identity_provider: \${{ secrets.GCP_WORKLOAD_IDENTITY_PROVIDER }}
           service_account: \${{ secrets.GCP_SERVICE_ACCOUNT }}
 
       - name: Set up Cloud SDK
+        if: steps.gcp_check.outputs.configured == 'true'
         uses: google-github-actions/setup-gcloud@v2
 
       - name: Deploy container from source to Cloud Run
+        if: steps.gcp_check.outputs.configured == 'true'
         run: |
           gcloud run deploy "\${{ env.SERVICE_NAME }}" \\
             --source . \\
@@ -67,6 +89,7 @@ jobs:
             --set-env-vars "NODE_ENV=production"
 
       - name: Smoke test deployed health endpoint
+        if: steps.gcp_check.outputs.configured == 'true'
         run: |
           URL=$(gcloud run services describe "\${{ env.SERVICE_NAME }}" --region "\${{ env.REGION }}" --format="value(status.url)")
           echo "Verifying $URL/api/health"
@@ -77,7 +100,7 @@ export const DOCKERFILE_CONTENT = `FROM node:22-alpine AS builder
 WORKDIR /app
 
 COPY package*.json ./
-RUN npm ci
+RUN if [ -f package-lock.json ]; then npm ci; else npm install --no-audit --no-fund; fi
 
 COPY . .
 RUN npm run build
@@ -88,7 +111,7 @@ ENV NODE_ENV=production
 ENV PORT=3000
 
 COPY package*.json ./
-RUN npm ci --omit=dev && npm cache clean --force
+RUN if [ -f package-lock.json ]; then npm ci --omit=dev; else npm install --omit=dev --no-audit --no-fund; fi && npm cache clean --force
 
 COPY --from=builder /app/dist ./dist
 
